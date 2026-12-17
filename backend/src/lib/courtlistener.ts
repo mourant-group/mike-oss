@@ -466,8 +466,11 @@ function sanitizeOpinionHtml(value: string | null): string | null {
 }
 
 function parseCitationParts(value: string) {
+    // Collapse whitespace first: the reporter group and the separator both
+    // match it, so a long run would otherwise backtrack quadratically.
     const match = value
         .trim()
+        .replace(/\s+/g, " ")
         .match(/\b(\d{1,4})\s+([A-Za-z][A-Za-z0-9.\s]*?)\s+(\d{1,7})\b/);
     if (!match) return null;
     return {
@@ -987,6 +990,8 @@ async function getBulkCourtlistenerCaseOpinions(args: {
     };
 }
 
+const MAX_CITATION_CHARS = 300;
+
 export async function verifyCourtlistenerCitations(args: {
     citations?: string[];
     db?: ServerSupabase;
@@ -995,7 +1000,9 @@ export async function verifyCourtlistenerCitations(args: {
     const citations = Array.isArray(args.citations)
         ? args.citations
               .map((c) => (typeof c === "string" ? c.trim() : ""))
-              .filter(Boolean)
+              // A reporter citation is a few dozen characters. Drop longer
+              // entries before parsing or any outbound request.
+              .filter((c) => c.length > 0 && c.length <= MAX_CITATION_CHARS)
               .slice(0, 250)
         : [];
     if (!citations.length) {
